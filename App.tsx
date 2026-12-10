@@ -5,7 +5,7 @@
  * @format
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ActivityIndicator,
   Button,
@@ -22,6 +22,7 @@ import { initLlama, type LlamaContext } from 'llama.rn';
 import { fileModelPath } from 'react-native-sherpa-onnx';
 import { createTTS } from 'react-native-sherpa-onnx/tts';
 import { extractArchive } from 'react-native-sherpa-onnx/extraction';
+import { useTextToImage, models } from 'react-native-executorch';
 
 const MODEL_URL =
   'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q8_0.gguf';
@@ -52,6 +53,19 @@ function App() {
   const [ttsStatus, setTtsStatus] = useState<Status>('idle');
   const [ttsLog, setTtsLog] = useState<string>('');
   const [ttsResult, setTtsResult] = useState<string>('');
+
+  const [wantImageModel, setWantImageModel] = useState(false);
+  const [imageStatus, setImageStatus] = useState<Status>('idle');
+  const [imageResult, setImageResult] = useState<string>('');
+
+  const {
+    isReady: imageModelReady,
+    error: imageModelError,
+    downloadProgress: imageDownloadProgress,
+    generate: generateImage,
+  } = useTextToImage(models.textToImage.SDXS_512_DREAMSHAPER.XNNPACK_INT8, {
+    preventLoad: !wantImageModel,
+  });
 
   const appendLog = (line: string) => {
     setLog(prev => `${prev}${prev ? '\n' : ''}${line}`);
@@ -205,10 +219,55 @@ function App() {
     }
   };
 
+  const runImageTest = async () => {
+    setImageResult('');
+    if (!wantImageModel) {
+      setWantImageModel(true);
+      setImageStatus('downloading');
+      return;
+    }
+    if (!imageModelReady || !generateImage) {
+      return;
+    }
+    try {
+      setImageStatus('generating');
+      const start = Date.now();
+      const image = await generateImage(
+        'a small keyframe of a sunny beach, digital art',
+      );
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+      setImageResult(
+        `Generated ${image.width}x${image.height} image (${image.format}) in ${elapsed}s\nBuffer size: ${image.data.length} bytes`,
+      );
+      setImageStatus('done');
+    } catch (err) {
+      setImageResult(
+        `ERROR: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      setImageStatus('error');
+    }
+  };
+
+  useEffect(() => {
+    if (wantImageModel && imageModelReady && imageStatus === 'downloading') {
+      runImageTest();
+    }
+  }, [wantImageModel, imageModelReady, imageStatus]);
+
+  useEffect(() => {
+    if (imageModelError) {
+      setImageResult(`ERROR: ${imageModelError.message}`);
+      setImageStatus('error');
+    }
+  }, [imageModelError]);
+
   const isBusy =
     status === 'downloading' ||
     status === 'loading-model' ||
     status === 'generating';
+
+  const isImageBusy =
+    imageStatus === 'downloading' || imageStatus === 'generating';
 
   const isTtsBusy =
     ttsStatus === 'downloading' ||
@@ -287,6 +346,36 @@ function App() {
           <View style={styles.block}>
             <Text style={styles.blockTitle}>TTS Output</Text>
             <Text style={styles.logText}>{ttsResult}</Text>
+          </View>
+        )}
+
+        <View style={styles.divider} />
+        <Text style={styles.subtitle}>ExecuTorch image generation test</Text>
+
+        <View style={styles.buttonRow}>
+          <Button
+            title={isImageBusy ? 'Running…' : 'Run Image Test'}
+            onPress={runImageTest}
+            disabled={isImageBusy}
+          />
+        </View>
+
+        {isImageBusy && (
+          <View style={styles.statusRow}>
+            <ActivityIndicator style={styles.spinner} />
+            <Text style={styles.statusText}>
+              {imageStatus}
+              {imageStatus === 'downloading'
+                ? ` ${Math.round(imageDownloadProgress * 100)}%`
+                : ''}
+            </Text>
+          </View>
+        )}
+
+        {imageResult.length > 0 && (
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>Image Test Result</Text>
+            <Text style={styles.logText}>{imageResult}</Text>
           </View>
         )}
       </ScrollView>
