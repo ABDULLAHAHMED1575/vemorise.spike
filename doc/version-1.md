@@ -24,10 +24,23 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [ ] Record per device: script generation time, TTS generation time, video clip generation time, peak RAM usage, time to thermal throttle
 - [ ] Test sequential unload/reload (LLM → TTS → visuals) for memory leaks
 - [ ] Verify WorkManager background execution survives aggressive OEM battery optimization (Xiaomi/Oppo/Vivo)
-- [ ] Audit licenses for Qwen 2.5, Llama 3.2, Kokoro-82M, Wan 2.1, LTX for commercial-use compatibility
+- [x] Audit licenses for Qwen 2.5, Llama 3.2, Kokoro-82M, Wan 2.1, LTX for commercial-use compatibility — see table below
 - [ ] Write the Phase 0 decision document: is local video diffusion viable as-is, does it need a cloud fallback, or should it be deferred
 
-**Status: In progress** — all three native integrations (LLM, TTS, image generation) are working on one real device with no crashes. Remaining: multi-tier device benchmarking, memory-leak testing, background-execution verification, and the license audit.
+**Status: In progress** — all three native integrations (LLM, TTS, image generation) are working on one real device with no crashes. Remaining: multi-tier device benchmarking, memory-leak testing, background-execution verification.
+
+### Model Licensing Audit
+
+| Model | License | Commercial use | Risk |
+| --- | --- | --- | --- |
+| SmolLM2 (tested) | Apache 2.0 | Allowed | None |
+| Qwen 2.5 (0.5B–1.5B) | Apache 2.0 | Allowed | None — 3B/72B variants use a separate "Qwen Research License", only the small sizes are Apache |
+| Llama 3.2 | Meta Llama 3.2 Community License | Allowed | Low — restriction only applies above 700M monthly active users (not relevant at our stage); must follow "Llama" naming/attribution rules |
+| Kokoro-82M (tested, via multi-lang v1.0) | Apache 2.0 | Allowed | None — maintainers state it is already used commercially |
+| Wan 2.1 | Apache 2.0 | Allowed | None |
+| LTX-Video | Mixed by version | **Risky** | Older versions use OpenRAIL-M (commercial OK); newer LTX-2 weights require a **paid commercial license** once annual revenue reaches $10M+ |
+
+**Action**: avoid LTX-Video's newer weights unless the paid commercial license is budgeted for; Wan 2.1 (Apache 2.0) is the safer default for any future video diffusion work.
 
 ---
 
@@ -97,6 +110,6 @@ Scope: iOS. Deferred until Android is validated in-market — similar apps alrea
 | 1 | Branding & app ID | Pending |
 | 2 | Open-source license | **Decided: AGPL-3.0** |
 | 3 | Pro pricing model (one-time vs. subscription) | Pending |
-| 4 | Starter model catalog (exact GGUF/ONNX URLs + license check) | Pending |
+| 4 | Starter model catalog (exact GGUF/ONNX URLs + license check) | License check done (see Phase 0 audit) — exact starter URLs still pending |
 | 5 | F-Droid/GitHub monetization approach | Pending |
 | 6 | Local video diffusion viability (on-device vs. cloud-fallback vs. deferred) | Pending — decided by Phase 0 output |
