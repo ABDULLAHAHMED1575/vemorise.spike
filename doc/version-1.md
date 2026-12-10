@@ -60,17 +60,17 @@ Goal: prove what's technically possible and at what speed, before committing a f
 
 Scope: Android only.
 
-- [ ] Local LLM script engine (Qwen 2.5 1.5B/3B or Llama 3.2 via llama.rn) wired into the app UI
+- [x] Local LLM script engine wired into the app UI — real screens (Home, Create Project, Project Detail) replace the spike's test buttons; script generation persists to SQLite. Still using SmolLM2 (from Phase 0) as a placeholder — swapping to Qwen 2.5/Llama 3.2 is pending the Model Manager
 - [ ] Local TTS engine (Kokoro-82M/Piper via sherpa-onnx)
 - [ ] Storyboard mode: 3–5 local keyframes + FFmpeg Ken Burns motion, audio & captions
 - [ ] BYOK key vault (OpenAI/Gemini/Claude/ElevenLabs keys stored in Android Keystore)
-- [ ] SQLite pipeline state machine (script → audio → visuals → merge) with checkpointing
+- [x] SQLite pipeline state machine (script → audio → visuals → merge) with checkpointing — `src/db/schema.ts` via `@op-engineering/op-sqlite`; `projects` table tracks stage, script text and errors per project. Only the `script` stage is wired so far; `audio`/`visuals`/`merge` stages still pending
 - [ ] Hardware profiler (physical RAM, SoC, free storage detection)
 - [ ] Model manager with resumable downloads (HTTP Range), checksums, delete, RAM warnings
 - [ ] Basic 720p/1080p MP4 export
 - [ ] Verify WorkManager background execution survives aggressive OEM battery optimization (Xiaomi/Oppo/Vivo) — moved from Phase 0, needs the actual pipeline to exist first
 
-**Status: Starting**
+**Status: In progress** — navigation, SQLite pipeline table, and a working script-generation flow (prompt → script, persisted) are done. Remaining: TTS/visuals/merge pipeline stages, Storyboard mode, BYOK vault, hardware profiler, Model Manager, MP4 export, background execution.
 
 ---
 
