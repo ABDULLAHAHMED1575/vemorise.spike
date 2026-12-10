@@ -19,7 +19,9 @@ import {
 } from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import { initLlama, type LlamaContext } from 'llama.rn';
-import SherpaOnnx from '@siteed/sherpa-onnx.rn';
+import { fileModelPath } from 'react-native-sherpa-onnx';
+import { createTTS } from 'react-native-sherpa-onnx/tts';
+import { extractArchive } from 'react-native-sherpa-onnx/extraction';
 
 const MODEL_URL =
   'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q8_0.gguf';
@@ -156,48 +158,47 @@ function App() {
         }
         appendTtsLog('Download complete. Extracting archive...');
 
-        const extractResult = await SherpaOnnx.Archive.extractTarBz2(
-          archivePath,
+        const extractResult = await extractArchive(
+          {
+            modelId: TTS_MODEL_DIRNAME,
+            archivePath,
+            format: 'tar.bz2',
+          },
           RNFS.DocumentDirectoryPath,
         );
         if (!extractResult.success) {
-          throw new Error(`Extraction failed: ${extractResult.message}`);
+          throw new Error('Extraction failed or was paused.');
         }
-        appendTtsLog(
-          `Extracted ${extractResult.extractedFiles?.length ?? 0} files.`,
-        );
+        appendTtsLog('Extraction complete.');
         await RNFS.unlink(archivePath);
       } else {
         appendTtsLog('Model already extracted, skipping download.');
       }
 
       setTtsStatus('loading-model');
-      appendTtsLog('Initializing sherpa-onnx TTS...');
-      const initResult = await SherpaOnnx.TTS.initialize({
-        modelDir: `${modelDir}/`,
-        ttsModelType: 'kokoro',
-        modelFile: 'model.onnx',
-        tokensFile: 'tokens.txt',
-        voicesFile: 'voices.bin',
-        lexiconFile: `${modelDir}/lexicon-us-en.txt`,
+      appendTtsLog('Initializing sherpa-onnx TTS (kokoro, auto-detect)...');
+      const tts = await createTTS({
+        modelPath: fileModelPath(modelDir),
+        modelType: 'kokoro',
         numThreads: 2,
       });
-      appendTtsLog(
-        `TTS ready: ${initResult.numSpeakers} speakers, ${initResult.sampleRate}Hz`,
-      );
+      const [sampleRate, numSpeakers] = await Promise.all([
+        tts.getSampleRate(),
+        tts.getNumSpeakers(),
+      ]);
+      appendTtsLog(`TTS ready: ${numSpeakers} speakers, ${sampleRate}Hz`);
 
       setTtsStatus('generating');
       appendTtsLog(`Generating speech for: "${TTS_TEST_TEXT}"`);
-      const speechResult = await SherpaOnnx.TTS.generateSpeech(
-        TTS_TEST_TEXT,
-        { speakerId: 0, speakingRate: 1.0, playAudio: false },
-      );
+      const speechResult = await tts.generateSpeech(TTS_TEST_TEXT, {
+        sid: 0,
+      });
 
       setTtsResult(
-        `Audio file: ${speechResult.filePath}\nModel sample rate: ${initResult.sampleRate}Hz`,
+        `Samples generated: ${speechResult.samples.length}\nSample rate: ${speechResult.sampleRate}Hz\nDuration: ${(speechResult.samples.length / speechResult.sampleRate).toFixed(2)}s`,
       );
       setTtsStatus('done');
-      await SherpaOnnx.TTS.release();
+      await tts.destroy();
     } catch (err) {
       appendTtsLog(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
       setTtsStatus('error');
