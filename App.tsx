@@ -19,11 +19,18 @@ import {
 } from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import { initLlama, type LlamaContext } from 'llama.rn';
+import SherpaOnnx from '@siteed/sherpa-onnx.rn';
 
 const MODEL_URL =
   'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q8_0.gguf';
 const MODEL_FILENAME = 'SmolLM2-135M-Instruct-Q8_0.gguf';
 const TEST_PROMPT = 'Write one short sentence about a sunny day.';
+
+const TTS_MODEL_URL =
+  'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2';
+const TTS_ARCHIVE_FILENAME = 'kokoro-multi-lang-v1_0.tar.bz2';
+const TTS_MODEL_DIRNAME = 'kokoro-multi-lang-v1_0';
+const TTS_TEST_TEXT = 'Hello, this is a test of the local voice engine.';
 
 type Status =
   | 'idle'
@@ -40,8 +47,16 @@ function App() {
   const [result, setResult] = useState<string>('');
   const [timings, setTimings] = useState<string>('');
 
+  const [ttsStatus, setTtsStatus] = useState<Status>('idle');
+  const [ttsLog, setTtsLog] = useState<string>('');
+  const [ttsResult, setTtsResult] = useState<string>('');
+
   const appendLog = (line: string) => {
     setLog(prev => `${prev}${prev ? '\n' : ''}${line}`);
+  };
+
+  const appendTtsLog = (line: string) => {
+    setTtsLog(prev => `${prev}${prev ? '\n' : ''}${line}`);
   };
 
   const runTest = async () => {
@@ -109,10 +124,95 @@ function App() {
     }
   };
 
+  const runTtsTest = async () => {
+    setTtsResult('');
+    setTtsLog('');
+
+    try {
+      const modelDir = `${RNFS.DocumentDirectoryPath}/${TTS_MODEL_DIRNAME}`;
+      const archivePath = `${RNFS.DocumentDirectoryPath}/${TTS_ARCHIVE_FILENAME}`;
+      const modelFileCheckPath = `${modelDir}/model.onnx`;
+      const alreadyExtracted = await RNFS.exists(modelFileCheckPath);
+
+      if (!alreadyExtracted) {
+        setTtsStatus('downloading');
+        appendTtsLog(`Downloading TTS model (~334 MB) to:\n${archivePath}`);
+        const { promise } = RNFS.downloadFile({
+          fromUrl: TTS_MODEL_URL,
+          toFile: archivePath,
+          progressDivider: 10,
+          progress: res => {
+            const pct = Math.round(
+              (res.bytesWritten / res.contentLength) * 100,
+            );
+            appendTtsLog(`Download progress: ${pct}%`);
+          },
+        });
+        const downloadResult = await promise;
+        if (downloadResult.statusCode !== 200) {
+          throw new Error(
+            `TTS model download failed with status ${downloadResult.statusCode}`,
+          );
+        }
+        appendTtsLog('Download complete. Extracting archive...');
+
+        const extractResult = await SherpaOnnx.Archive.extractTarBz2(
+          archivePath,
+          RNFS.DocumentDirectoryPath,
+        );
+        if (!extractResult.success) {
+          throw new Error(`Extraction failed: ${extractResult.message}`);
+        }
+        appendTtsLog(
+          `Extracted ${extractResult.extractedFiles?.length ?? 0} files.`,
+        );
+        await RNFS.unlink(archivePath);
+      } else {
+        appendTtsLog('Model already extracted, skipping download.');
+      }
+
+      setTtsStatus('loading-model');
+      appendTtsLog('Initializing sherpa-onnx TTS...');
+      const initResult = await SherpaOnnx.TTS.initialize({
+        modelDir: `${modelDir}/`,
+        ttsModelType: 'kokoro',
+        modelFile: 'model.onnx',
+        tokensFile: 'tokens.txt',
+        voicesFile: 'voices.bin',
+        lexiconFile: `${modelDir}/lexicon-us-en.txt`,
+        numThreads: 2,
+      });
+      appendTtsLog(
+        `TTS ready: ${initResult.numSpeakers} speakers, ${initResult.sampleRate}Hz`,
+      );
+
+      setTtsStatus('generating');
+      appendTtsLog(`Generating speech for: "${TTS_TEST_TEXT}"`);
+      const speechResult = await SherpaOnnx.TTS.generateSpeech(
+        TTS_TEST_TEXT,
+        { speakerId: 0, speakingRate: 1.0, playAudio: false },
+      );
+
+      setTtsResult(
+        `Audio file: ${speechResult.filePath}\nModel sample rate: ${initResult.sampleRate}Hz`,
+      );
+      setTtsStatus('done');
+      await SherpaOnnx.TTS.release();
+    } catch (err) {
+      appendTtsLog(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
+      setTtsStatus('error');
+    }
+  };
+
   const isBusy =
     status === 'downloading' ||
     status === 'loading-model' ||
     status === 'generating';
+
+  const isTtsBusy =
+    ttsStatus === 'downloading' ||
+    ttsStatus === 'loading-model' ||
+    ttsStatus === 'generating';
 
   return (
     <SafeAreaView style={styles.container}>
@@ -154,6 +254,38 @@ function App() {
           <View style={styles.block}>
             <Text style={styles.blockTitle}>Timings</Text>
             <Text style={styles.logText}>{timings}</Text>
+          </View>
+        )}
+
+        <View style={styles.divider} />
+        <Text style={styles.subtitle}>sherpa-onnx local TTS test</Text>
+
+        <View style={styles.buttonRow}>
+          <Button
+            title={isTtsBusy ? 'Running…' : 'Run TTS Test'}
+            onPress={runTtsTest}
+            disabled={isTtsBusy}
+          />
+        </View>
+
+        {isTtsBusy && (
+          <View style={styles.statusRow}>
+            <ActivityIndicator style={styles.spinner} />
+            <Text style={styles.statusText}>{ttsStatus}</Text>
+          </View>
+        )}
+
+        {ttsLog.length > 0 && (
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>TTS Log</Text>
+            <Text style={styles.logText}>{ttsLog}</Text>
+          </View>
+        )}
+
+        {ttsResult.length > 0 && (
+          <View style={styles.block}>
+            <Text style={styles.blockTitle}>TTS Output</Text>
+            <Text style={styles.logText}>{ttsResult}</Text>
           </View>
         )}
       </ScrollView>
@@ -207,6 +339,11 @@ const styles = StyleSheet.create({
   },
   resultText: {
     fontSize: 15,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: 'rgba(127,127,127,0.3)',
+    marginVertical: 20,
   },
 });
 
