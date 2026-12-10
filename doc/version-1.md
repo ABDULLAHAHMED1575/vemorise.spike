@@ -1,0 +1,102 @@
+# Vemorise – Build Plan (Version 1, Android-First)
+
+Last updated: 2026-12-10
+
+This document tracks the phased build plan for Vemorise, from the initial technical spike to the full roadmap. Each phase is marked when it's complete.
+
+---
+
+## Phase 0 — Technical Spike (Android-Only)
+
+Goal: prove what's technically possible and at what speed, before committing a full build timeline.
+
+- [x] Scaffold React Native (TypeScript) project — `VemoriseSpike`
+- [x] Install and integrate `llama.rn` (0.12.9) for local LLM script generation
+- [x] Pair a real Android device over wireless debugging (adb pair/connect)
+- [x] Run Metro bundler and launch the app on the real device
+- [ ] Generate a sample script with llama.rn and confirm it runs without crashing
+- [ ] Integrate `sherpa-onnx` (Kokoro/Piper) and generate a sample voiceover
+- [ ] Integrate `stable-diffusion.cpp` and generate a single keyframe image
+- [ ] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes
+- [ ] Benchmark on a budget device (4–6 GB RAM)
+- [ ] Benchmark on a mid-range device (8 GB RAM)
+- [ ] Benchmark on a flagship device (12–16 GB RAM)
+- [ ] Record per device: script generation time, TTS generation time, video clip generation time, peak RAM usage, time to thermal throttle
+- [ ] Test sequential unload/reload (LLM → TTS → visuals) for memory leaks
+- [ ] Verify WorkManager background execution survives aggressive OEM battery optimization (Xiaomi/Oppo/Vivo)
+- [ ] Audit licenses for Qwen 2.5, Llama 3.2, Kokoro-82M, Wan 2.1, LTX for commercial-use compatibility
+- [ ] Write the Phase 0 decision document: is local video diffusion viable as-is, does it need a cloud fallback, or should it be deferred
+
+**Status: In progress** — project scaffolded, llama.rn installed, device connected and app running. Benchmarking and remaining native integrations still pending.
+
+---
+
+## Phase 1 — MVP (Script + TTS + Storyboard + BYOK)
+
+Scope: Android only.
+
+- [ ] Local LLM script engine (Qwen 2.5 1.5B/3B or Llama 3.2 via llama.rn) wired into the app UI
+- [ ] Local TTS engine (Kokoro-82M/Piper via sherpa-onnx)
+- [ ] Storyboard mode: 3–5 local keyframes + FFmpeg Ken Burns motion, audio & captions
+- [ ] BYOK key vault (OpenAI/Gemini/Claude/ElevenLabs keys stored in Android Keystore)
+- [ ] SQLite pipeline state machine (script → audio → visuals → merge) with checkpointing
+- [ ] Hardware profiler (physical RAM, SoC, free storage detection)
+- [ ] Model manager with resumable downloads (HTTP Range), checksums, delete, RAM warnings
+- [ ] Basic 720p/1080p MP4 export
+
+**Status: Not started**
+
+---
+
+## Phase 2 — MCP + Pro Unlock + Distribution
+
+Scope: Android only.
+
+- [ ] Remote MCP integration (Streamable HTTP / SSE)
+- [ ] RevenueCat-based Pro unlock for Google Play builds
+- [ ] Decide and implement monetization approach for F-Droid/GitHub builds (free vs. self-issued license key)
+- [ ] Play Store listing and submission
+- [ ] F-Droid / GitHub Releases (APK) distribution setup
+
+**Status: Not started**
+
+---
+
+## Phase 3 — Video Diffusion (Experimental) + Cloud Fallback
+
+Scope: Android only. Depends on Phase 0 benchmarking results.
+
+- [ ] Local video diffusion (Wan 2.1 1.3B / LTX) for flagship devices, labeled "Experimental"
+- [ ] On-device calibration render on first launch to assign real device tier
+- [ ] Cloud Render via BYOK (user's own Replicate/Fal.ai/Runway key) as a fast-turnaround alternative
+- [ ] Thermal monitoring: pause renders and notify the user when the device overheats
+- [ ] Safe Mode fallback (script + audio only) if the visuals stage repeatedly fails
+
+**Status: Not started**
+
+---
+
+## Phase 4 — iOS Port
+
+Scope: iOS. Deferred until Android is validated in-market — similar apps already exist on iOS, and Apple's review of generative AI/voice content carries real rejection risk.
+
+- [ ] Native Metal backend validation for llama.cpp / sherpa-onnx / stable-diffusion.cpp
+- [ ] iOS Keychain integration for BYOK vault
+- [ ] App Store compliance review (generative AI / voice content guidelines)
+- [ ] TestFlight beta
+- [ ] App Store submission
+
+**Status: Not started**
+
+---
+
+## Open Decisions
+
+| # | Decision | Status |
+| --- | --- | --- |
+| 1 | Branding & app ID | Pending |
+| 2 | Open-source license | **Decided: AGPL-3.0** |
+| 3 | Pro pricing model (one-time vs. subscription) | Pending |
+| 4 | Starter model catalog (exact GGUF/ONNX URLs + license check) | Pending |
+| 5 | F-Droid/GitHub monetization approach | Pending |
+| 6 | Local video diffusion viability (on-device vs. cloud-fallback vs. deferred) | Pending — decided by Phase 0 output |
