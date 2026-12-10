@@ -14,7 +14,7 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [x] Install and integrate `llama.rn` (0.12.9) for local LLM script generation
 - [x] Pair a real Android device over wireless debugging (adb pair/connect)
 - [x] Run Metro bundler and launch the app on the real device
-- [ ] Generate a sample script with llama.rn and confirm it runs without crashing
+- [x] Generate a sample script with llama.rn and confirm it runs without crashing — tested with SmolLM2-135M-Instruct (Q8_0): model loaded in 0.3s, ~260 tokens/sec generation, coherent output, no crashes
 - [ ] Integrate `sherpa-onnx` (Kokoro/Piper) and generate a sample voiceover
 - [ ] Integrate `stable-diffusion.cpp` and generate a single keyframe image
 - [ ] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes
