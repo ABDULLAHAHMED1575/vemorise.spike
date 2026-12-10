@@ -18,16 +18,14 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [x] Integrate `sherpa-onnx` (Kokoro/Piper) and generate a sample voiceover — tested with Kokoro multi-lang v1.0 (via `react-native-sherpa-onnx`): 54 speakers, 24000Hz, generated 2.97s of audio, no crashes. Note: switched from `@siteed/sherpa-onnx.rn` (hard-depends on Expo FileSystem, incompatible with bare RN CLI) to `react-native-sherpa-onnx`
 - [x] Integrate `stable-diffusion.cpp` and generate a single keyframe image — **no mature React Native/Android binding for stable-diffusion.cpp exists** (confirmed by research); used the SRD's own P2 fallback instead, `react-native-executorch`'s SDXS single-step diffusion model. Result: **512x512 image generated in 1.0s**, no crashes — this directly de-risks the project's single biggest technical unknown
 - [x] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes — all three ran sequentially in one session without crashing or conflicting
-- [ ] Benchmark on a budget device (4–6 GB RAM)
-- [ ] Benchmark on a mid-range device (8 GB RAM)
-- [ ] Benchmark on a flagship device (12–16 GB RAM)
-- [ ] Record per device: script generation time, TTS generation time, video clip generation time, peak RAM usage, time to thermal throttle
 - [ ] Test sequential unload/reload (LLM → TTS → visuals) for memory leaks
 - [ ] Verify WorkManager background execution survives aggressive OEM battery optimization (Xiaomi/Oppo/Vivo)
 - [x] Audit licenses for Qwen 2.5, Llama 3.2, Kokoro-82M, Wan 2.1, LTX for commercial-use compatibility — see table below
 - [ ] Write the Phase 0 decision document: is local video diffusion viable as-is, does it need a cloud fallback, or should it be deferred
 
-**Status: In progress** — all three native integrations (LLM, TTS, image generation) are working on one real device with no crashes. Remaining: multi-tier device benchmarking, memory-leak testing, background-execution verification.
+> **Moved to Phase 3**: multi-tier device benchmarking (budget/mid/flagship). Only one device is available right now, so a cross-tier comparison has nothing to compare yet, and it's more meaningful once real features exist (custom prompts, actual UI) for users to test against, rather than this same spike screen repeated on different hardware.
+
+**Status: In progress** — all three native integrations (LLM, TTS, image generation) are working on one real device with no crashes. Remaining: memory-leak testing, background-execution verification.
 
 ### Model Licensing Audit
 
@@ -77,10 +75,11 @@ Scope: Android only.
 
 ## Phase 3 — Video Diffusion (Experimental) + Cloud Fallback
 
-Scope: Android only. Depends on Phase 0 benchmarking results.
+Scope: Android only.
 
 - [ ] Local video diffusion (Wan 2.1 1.3B / LTX) for flagship devices, labeled "Experimental"
 - [ ] On-device calibration render on first launch to assign real device tier
+- [ ] Multi-tier device benchmarking (budget 4–6 GB / mid-range 8 GB / flagship 12–16 GB RAM), using real app features and user-entered prompts rather than a fixed spike test — record script/TTS/video generation time, peak RAM, time to thermal throttle per tier (moved from Phase 0: only one device was available there, and the comparison means more once real features exist to test against)
 - [ ] Cloud Render via BYOK (user's own Replicate/Fal.ai/Runway key) as a fast-turnaround alternative
 - [ ] Thermal monitoring: pause renders and notify the user when the device overheats
 - [ ] Safe Mode fallback (script + audio only) if the visuals stage repeatedly fails
