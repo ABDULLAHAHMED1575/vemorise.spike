@@ -19,13 +19,27 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [x] Integrate `stable-diffusion.cpp` and generate a single keyframe image — **no mature React Native/Android binding for stable-diffusion.cpp exists** (confirmed by research); used the SRD's own P2 fallback instead, `react-native-executorch`'s SDXS single-step diffusion model. Result: **512x512 image generated in 1.0s**, no crashes — this directly de-risks the project's single biggest technical unknown
 - [x] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes — all three ran sequentially in one session without crashing or conflicting
 - [x] Test sequential unload/reload (LLM → TTS → visuals) for memory leaks — all three models released (`context.release()`, `tts.destroy()`, ExecuTorch `preventLoad` toggle) after each run, then re-ran successfully in the same session with no crash: LLM 263.7 tok/s, TTS 71184 samples, image 512x512 in 1.1s
-- [ ] Verify WorkManager background execution survives aggressive OEM battery optimization (Xiaomi/Oppo/Vivo)
 - [x] Audit licenses for Qwen 2.5, Llama 3.2, Kokoro-82M, Wan 2.1, LTX for commercial-use compatibility — see table below
-- [ ] Write the Phase 0 decision document: is local video diffusion viable as-is, does it need a cloud fallback, or should it be deferred
 
 > **Moved to Phase 3**: multi-tier device benchmarking (budget/mid/flagship). Only one device is available right now, so a cross-tier comparison has nothing to compare yet, and it's more meaningful once real features exist (custom prompts, actual UI) for users to test against, rather than this same spike screen repeated on different hardware.
 
-**Status: In progress** — all three native integrations (LLM, TTS, image generation) are working on one real device with no crashes. Remaining: memory-leak testing, background-execution verification.
+> **Moved to Phase 1**: verifying WorkManager background execution. This needs the actual background pipeline (FR-10) to exist first — there's nothing real to test against without it.
+
+### Phase 0 Decision Document
+
+**Is local video/image generation viable on-device?** Yes, with a caveat. `stable-diffusion.cpp` has no mature React Native/Android binding, so the SRD's own P2 fallback (`react-native-executorch`, SDXS single-step diffusion) was used instead. Result: a 512x512 image in ~1 second on the one available test device, with no crashes across repeated load/unload cycles. This directly de-risks what was flagged as the project's single biggest technical unknown.
+
+**What changed from the original SRD plan:**
+- `stable-diffusion.cpp` (P1 plan) → `react-native-executorch` SDXS (P2 fallback), used from the start since no P1 binding exists
+- `@siteed/sherpa-onnx.rn` → `react-native-sherpa-onnx` (the former hard-depends on Expo, incompatible with this bare RN CLI project)
+- `react-native-fs` → `@dr.pogodin/react-native-fs` (the former has no New Architecture support)
+- `minSdkVersion` 24 → 26 (ExecuTorch requirement)
+
+**What's still unverified:** performance on budget/mid-range hardware (only one, unspecified test device used so far — moved to Phase 3), and real background execution under OEM battery restrictions (moved to Phase 1, since it needs the actual pipeline to exist).
+
+**Recommendation:** proceed to Phase 1. The native integration risk that justified Phase 0 is resolved; remaining unknowns are scoped into the phases where they become testable.
+
+**Status: Complete.**
 
 ### Model Licensing Audit
 
@@ -54,8 +68,9 @@ Scope: Android only.
 - [ ] Hardware profiler (physical RAM, SoC, free storage detection)
 - [ ] Model manager with resumable downloads (HTTP Range), checksums, delete, RAM warnings
 - [ ] Basic 720p/1080p MP4 export
+- [ ] Verify WorkManager background execution survives aggressive OEM battery optimization (Xiaomi/Oppo/Vivo) — moved from Phase 0, needs the actual pipeline to exist first
 
-**Status: Not started**
+**Status: Starting**
 
 ---
 
