@@ -15,7 +15,7 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [x] Pair a real Android device over wireless debugging (adb pair/connect)
 - [x] Run Metro bundler and launch the app on the real device
 - [x] Generate a sample script with llama.rn and confirm it runs without crashing — tested with SmolLM2-135M-Instruct (Q8_0): model loaded in 0.3s, ~260 tokens/sec generation, coherent output, no crashes
-- [ ] Integrate `sherpa-onnx` (Kokoro/Piper) and generate a sample voiceover
+- [x] Integrate `sherpa-onnx` (Kokoro/Piper) and generate a sample voiceover — tested with Kokoro multi-lang v1.0 (via `react-native-sherpa-onnx`): 54 speakers, 24000Hz, generated 2.97s of audio, no crashes. Note: switched from `@siteed/sherpa-onnx.rn` (hard-depends on Expo FileSystem, incompatible with bare RN CLI) to `react-native-sherpa-onnx`
 - [ ] Integrate `stable-diffusion.cpp` and generate a single keyframe image
 - [ ] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes
 - [ ] Benchmark on a budget device (4–6 GB RAM)
