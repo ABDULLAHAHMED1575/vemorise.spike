@@ -240,6 +240,10 @@ function App() {
         `Generated ${image.width}x${image.height} image (${image.format}) in ${elapsed}s\nBuffer size: ${image.data.length} bytes`,
       );
       setImageStatus('done');
+      // Unload the model: useTextToImage exposes no direct dispose(), so
+      // toggling preventLoad (via wantImageModel) back off is how its docs
+      // say to release the native resources.
+      setWantImageModel(false);
     } catch (err) {
       setImageResult(
         `ERROR: ${err instanceof Error ? err.message : String(err)}`,
