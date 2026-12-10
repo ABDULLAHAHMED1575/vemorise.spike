@@ -16,8 +16,8 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [x] Run Metro bundler and launch the app on the real device
 - [x] Generate a sample script with llama.rn and confirm it runs without crashing — tested with SmolLM2-135M-Instruct (Q8_0): model loaded in 0.3s, ~260 tokens/sec generation, coherent output, no crashes
 - [x] Integrate `sherpa-onnx` (Kokoro/Piper) and generate a sample voiceover — tested with Kokoro multi-lang v1.0 (via `react-native-sherpa-onnx`): 54 speakers, 24000Hz, generated 2.97s of audio, no crashes. Note: switched from `@siteed/sherpa-onnx.rn` (hard-depends on Expo FileSystem, incompatible with bare RN CLI) to `react-native-sherpa-onnx`
-- [ ] Integrate `stable-diffusion.cpp` and generate a single keyframe image
-- [ ] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes
+- [x] Integrate `stable-diffusion.cpp` and generate a single keyframe image — **no mature React Native/Android binding for stable-diffusion.cpp exists** (confirmed by research); used the SRD's own P2 fallback instead, `react-native-executorch`'s SDXS single-step diffusion model. Result: **512x512 image generated in 1.0s**, no crashes — this directly de-risks the project's single biggest technical unknown
+- [x] Run all three (LLM + TTS + visuals) together in one app session; check for memory conflicts and crashes — all three ran sequentially in one session without crashing or conflicting
 - [ ] Benchmark on a budget device (4–6 GB RAM)
 - [ ] Benchmark on a mid-range device (8 GB RAM)
 - [ ] Benchmark on a flagship device (12–16 GB RAM)
@@ -27,7 +27,7 @@ Goal: prove what's technically possible and at what speed, before committing a f
 - [ ] Audit licenses for Qwen 2.5, Llama 3.2, Kokoro-82M, Wan 2.1, LTX for commercial-use compatibility
 - [ ] Write the Phase 0 decision document: is local video diffusion viable as-is, does it need a cloud fallback, or should it be deferred
 
-**Status: In progress** — project scaffolded, llama.rn installed, device connected and app running. Benchmarking and remaining native integrations still pending.
+**Status: In progress** — all three native integrations (LLM, TTS, image generation) are working on one real device with no crashes. Remaining: multi-tier device benchmarking, memory-leak testing, background-execution verification, and the license audit.
 
 ---
 
