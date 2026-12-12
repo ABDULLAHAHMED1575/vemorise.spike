@@ -14,6 +14,9 @@ export type Project = {
   prompt: string;
   stage: PipelineStage;
   scriptText: string | null;
+  audioPath: string | null;
+  keyframePaths: string[] | null;
+  videoPath: string | null;
   errorMessage: string | null;
   createdAt: number;
   updatedAt: number;
@@ -36,19 +39,40 @@ export async function initDb(): Promise<void> {
       prompt TEXT NOT NULL,
       stage TEXT NOT NULL DEFAULT 'draft',
       scriptText TEXT,
+      audioPath TEXT,
+      keyframePaths TEXT,
+      videoPath TEXT,
       errorMessage TEXT,
       createdAt INTEGER NOT NULL,
       updatedAt INTEGER NOT NULL
     );
   `);
+
+  // Migration: add columns that didn't exist in earlier versions of this
+  // table. ALTER TABLE has no "IF NOT EXISTS" for columns, so ignore the
+  // "duplicate column" error when it's already there.
+  for (const column of ['audioPath TEXT', 'keyframePaths TEXT', 'videoPath TEXT']) {
+    try {
+      await database.execute(`ALTER TABLE projects ADD COLUMN ${column};`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (!message.includes('duplicate column')) {
+        throw err;
+      }
+    }
+  }
 }
 
 function rowToProject(row: Record<string, unknown>): Project {
+  const keyframePathsRaw = row.keyframePaths as string | null;
   return {
     id: row.id as string,
     prompt: row.prompt as string,
     stage: row.stage as PipelineStage,
     scriptText: (row.scriptText as string | null) ?? null,
+    audioPath: (row.audioPath as string | null) ?? null,
+    keyframePaths: keyframePathsRaw ? JSON.parse(keyframePathsRaw) : null,
+    videoPath: (row.videoPath as string | null) ?? null,
     errorMessage: (row.errorMessage as string | null) ?? null,
     createdAt: row.createdAt as number,
     updatedAt: row.updatedAt as number,
@@ -70,6 +94,9 @@ export async function createProject(
     prompt,
     stage: 'draft',
     scriptText: null,
+    audioPath: null,
+    keyframePaths: null,
+    videoPath: null,
     errorMessage: null,
     createdAt: now,
     updatedAt: now,
@@ -97,14 +124,23 @@ export async function getProject(id: string): Promise<Project | null> {
 export async function updateProjectStage(
   id: string,
   stage: PipelineStage,
-  fields?: { scriptText?: string; errorMessage?: string | null },
+  fields?: {
+    scriptText?: string;
+    audioPath?: string;
+    keyframePaths?: string[];
+    videoPath?: string;
+    errorMessage?: string | null;
+  },
 ): Promise<void> {
   const database = getDb();
   await database.execute(
-    `UPDATE projects SET stage = ?, scriptText = COALESCE(?, scriptText), errorMessage = ?, updatedAt = ? WHERE id = ?`,
+    `UPDATE projects SET stage = ?, scriptText = COALESCE(?, scriptText), audioPath = COALESCE(?, audioPath), keyframePaths = COALESCE(?, keyframePaths), videoPath = COALESCE(?, videoPath), errorMessage = ?, updatedAt = ? WHERE id = ?`,
     [
       stage,
       fields?.scriptText ?? null,
+      fields?.audioPath ?? null,
+      fields?.keyframePaths ? JSON.stringify(fields.keyframePaths) : null,
+      fields?.videoPath ?? null,
       fields?.errorMessage ?? null,
       Date.now(),
       id,

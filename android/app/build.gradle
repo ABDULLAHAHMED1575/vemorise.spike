@@ -116,4 +116,11 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // Google-maintained video composition (Ken Burns + keyframe/audio merge
+    // to MP4), used instead of FFmpeg: no GPL licensing risk, and avoids
+    // depending on the ffmpeg-kit project, which was already retired once.
+    implementation "androidx.media3:media3-transformer:1.11.1"
+    implementation "androidx.media3:media3-common:1.11.1"
+    implementation "androidx.media3:media3-effect:1.11.1"
 }
