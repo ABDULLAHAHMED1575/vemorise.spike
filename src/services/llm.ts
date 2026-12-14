@@ -1,37 +1,20 @@
-import * as RNFS from '@dr.pogodin/react-native-fs';
 import { initLlama } from 'llama.rn';
+import { downloadModel, getModelFilePaths, isModelDownloaded } from './modelManager';
 
-// TODO: swap for Qwen 2.5 1.5B/3B or Llama 3.2 once the Model Manager
-// (resumable downloads, checksums, RAM warnings) exists. SmolLM2 is used
-// here because it's already verified working from the Phase 0 spike.
-const MODEL_URL =
-  'https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q8_0.gguf';
-const MODEL_FILENAME = 'SmolLM2-135M-Instruct-Q8_0.gguf';
+// TODO: swap for Qwen 2.5 1.5B/3B or Llama 3.2 now that the Model Manager
+// exists. SmolLM2 is used here because it's already verified working from
+// the Phase 0 spike.
+const MODEL_ID = 'smollm2-135m-instruct';
 
 export type ScriptProgress = (message: string) => void;
 
-async function ensureModelDownloaded(onProgress?: ScriptProgress) {
-  const modelPath = `${RNFS.DocumentDirectoryPath}/${MODEL_FILENAME}`;
-  const exists = await RNFS.exists(modelPath);
-
-  if (!exists) {
+async function ensureModelDownloaded(onProgress?: ScriptProgress): Promise<string> {
+  const downloaded = await isModelDownloaded(MODEL_ID);
+  if (!downloaded) {
     onProgress?.('Downloading script model...');
-    const { promise } = RNFS.downloadFile({
-      fromUrl: MODEL_URL,
-      toFile: modelPath,
-      progressDivider: 10,
-      progress: res => {
-        const pct = Math.round((res.bytesWritten / res.contentLength) * 100);
-        onProgress?.(`Downloading script model: ${pct}%`);
-      },
-    });
-    const result = await promise;
-    if (result.statusCode !== 200) {
-      throw new Error(`Model download failed with status ${result.statusCode}`);
-    }
+    await downloadModel(MODEL_ID, onProgress);
   }
-
-  return modelPath;
+  return getModelFilePaths(MODEL_ID)[0]!;
 }
 
 export async function generateScript(

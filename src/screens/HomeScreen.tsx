@@ -39,6 +39,22 @@ export default function HomeScreen({ navigation }: ScreenProps<'Home'>) {
           onPress={() => navigation.navigate('CreateProject')}
         />
         <Button
+          title="API Keys"
+          onPress={() => navigation.navigate('ApiKeys')}
+        />
+        <Button
+          title="Device Info"
+          onPress={() => navigation.navigate('DeviceInfo')}
+        />
+        <Button
+          title="Models"
+          onPress={() => navigation.navigate('Models')}
+        />
+        <Button
+          title="MCP Servers"
+          onPress={() => navigation.navigate('McpServers')}
+        />
+        <Button
           title="Dev Tests"
           onPress={() => navigation.navigate('DevTests')}
         />
@@ -77,7 +93,9 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+    gap: 8,
     padding: 16,
   },
   list: {

@@ -1,10 +1,9 @@
 import * as RNFS from '@dr.pogodin/react-native-fs';
-import { createSdxsTextToImage, models } from 'react-native-executorch';
+import { createSdxsTextToImage } from 'react-native-executorch';
 import { encodeRgbaToPng } from '../utils/png';
+import { downloadModel, getModelFilePaths, isModelDownloaded } from './modelManager';
 
-const IMAGE_MODEL = models.textToImage.SDXS_512_DREAMSHAPER.XNNPACK_INT8;
-const MODEL_FILENAME = 'sdxs_512_dreamshaper_xnnpack_int8.pte';
-const TOKENIZER_FILENAME = 'sdxs_512_dreamshaper_tokenizer.json';
+const MODEL_ID = 'sdxs-512-dreamshaper';
 
 const MIN_BEATS = 3;
 const MAX_BEATS = 5;
@@ -52,83 +51,15 @@ export function getKeyframeBeats(scriptText: string): string[] {
   return beats;
 }
 
-// A download that gets interrupted (the screen locks and Android suspends
-// the app's network activity, the device runs out of disk space, etc.) can
-// leave a truncated file behind, with no reliable error to catch at the
-// time. A marker file is only written after the size is verified against
-// the server's Content-Length, so a half-downloaded file left from an
-// earlier attempt is never mistaken for a complete one — RNFS.exists()
-// alone can't tell the difference.
-function markerPath(path: string): string {
-  return `${path}.complete`;
-}
-
-async function downloadIfMissing(
-  url: string,
-  path: string,
-  label: string,
+async function ensureImageModelDownloaded(
   onProgress?: VisualsProgress,
-) {
-  const alreadyVerified = await RNFS.exists(markerPath(path));
-  if (alreadyVerified) {
-    return;
+): Promise<{ modelPath: string; tokenizerPath: string }> {
+  const downloaded = await isModelDownloaded(MODEL_ID);
+  if (!downloaded) {
+    await downloadModel(MODEL_ID, onProgress);
   }
-
-  await RNFS.unlink(path).catch(() => {});
-
-  let expectedBytes = 0;
-  const startedAt = Date.now();
-  const { promise } = RNFS.downloadFile({
-    fromUrl: url,
-    toFile: path,
-    progressDivider: 5,
-    progress: res => {
-      expectedBytes = res.contentLength;
-      const pct = Math.round((res.bytesWritten / res.contentLength) * 100);
-      const elapsed = Math.round((Date.now() - startedAt) / 1000);
-      onProgress?.(`Downloading ${label}: ${pct}% (${elapsed}s elapsed)`);
-    },
-  });
-  const result = await promise;
-
-  if (result.statusCode !== 200) {
-    await RNFS.unlink(path).catch(() => {});
-    throw new Error(`Download failed (${url}) with status ${result.statusCode}`);
-  }
-
-  if (expectedBytes > 0) {
-    const stat = await RNFS.stat(path);
-    if (stat.size !== expectedBytes) {
-      await RNFS.unlink(path).catch(() => {});
-      throw new Error(
-        `Download incomplete (${url}): got ${stat.size} of ${expectedBytes} bytes. ` +
-          `This usually happens if the screen locked mid-download — keep the ` +
-          `screen on until it finishes, then try again.`,
-      );
-    }
-  }
-
-  await RNFS.writeFile(markerPath(path), 'ok');
-}
-
-async function ensureImageModelDownloaded(onProgress?: VisualsProgress) {
-  const modelPath = `${RNFS.DocumentDirectoryPath}/${MODEL_FILENAME}`;
-  const tokenizerPath = `${RNFS.DocumentDirectoryPath}/${TOKENIZER_FILENAME}`;
-
-  await downloadIfMissing(
-    IMAGE_MODEL.modelPath as string,
-    modelPath,
-    'image model',
-    onProgress,
-  );
-  await downloadIfMissing(
-    IMAGE_MODEL.tokenizerPath,
-    tokenizerPath,
-    'image tokenizer',
-    onProgress,
-  );
-
-  return { modelPath, tokenizerPath };
+  const [modelPath, tokenizerPath] = getModelFilePaths(MODEL_ID);
+  return { modelPath: modelPath!, tokenizerPath: tokenizerPath! };
 }
 
 export async function generateKeyframes(

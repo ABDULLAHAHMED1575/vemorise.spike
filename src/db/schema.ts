@@ -31,6 +31,13 @@ export function getDb(): DB {
   return db;
 }
 
+export type McpServer = {
+  id: string;
+  name: string;
+  url: string;
+  createdAt: number;
+};
+
 export async function initDb(): Promise<void> {
   const database = getDb();
   await database.execute(`
@@ -45,6 +52,18 @@ export async function initDb(): Promise<void> {
       errorMessage TEXT,
       createdAt INTEGER NOT NULL,
       updatedAt INTEGER NOT NULL
+    );
+  `);
+
+  // url is not treated as sensitive, so it's fine in SQLite; any auth token
+  // for a server is kept out of this table, in the Keychain instead (same
+  // reasoning as the BYOK vault).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS mcp_servers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      url TEXT NOT NULL,
+      createdAt INTEGER NOT NULL
     );
   `);
 
@@ -151,4 +170,40 @@ export async function updateProjectStage(
 export async function deleteProject(id: string): Promise<void> {
   const database = getDb();
   await database.execute(`DELETE FROM projects WHERE id = ?`, [id]);
+}
+
+function rowToMcpServer(row: Record<string, unknown>): McpServer {
+  return {
+    id: row.id as string,
+    name: row.name as string,
+    url: row.url as string,
+    createdAt: row.createdAt as number,
+  };
+}
+
+export async function createMcpServer(
+  id: string,
+  name: string,
+  url: string,
+): Promise<McpServer> {
+  const now = Date.now();
+  const database = getDb();
+  await database.execute(
+    `INSERT INTO mcp_servers (id, name, url, createdAt) VALUES (?, ?, ?, ?)`,
+    [id, name, url, now],
+  );
+  return { id, name, url, createdAt: now };
+}
+
+export async function listMcpServers(): Promise<McpServer[]> {
+  const database = getDb();
+  const result = await database.execute(
+    `SELECT * FROM mcp_servers ORDER BY createdAt DESC`,
+  );
+  return (result.rows ?? []).map(rowToMcpServer);
+}
+
+export async function deleteMcpServer(id: string): Promise<void> {
+  const database = getDb();
+  await database.execute(`DELETE FROM mcp_servers WHERE id = ?`, [id]);
 }

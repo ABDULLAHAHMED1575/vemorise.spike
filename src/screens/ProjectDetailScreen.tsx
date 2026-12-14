@@ -15,6 +15,10 @@ import { generateScript } from '../services/llm';
 import { generateVoiceover } from '../services/tts';
 import { generateKeyframes } from '../services/visuals';
 import { composeVideo } from '../services/video';
+import {
+  startBackgroundExecution,
+  stopBackgroundExecution,
+} from '../services/backgroundExecution';
 import { shareAudioFile } from 'react-native-sherpa-onnx/tts';
 import type { ScreenProps } from '../navigation/RootNavigator';
 
@@ -71,6 +75,7 @@ export default function ProjectDetailScreen({
     setBusy(true);
     setError('');
     setProgress('Starting...');
+    await startBackgroundExecution('Vemorise', 'Generating script...');
     try {
       const script = await generateScript(project.prompt, setProgress);
       await updateProjectStage(project.id, 'script', { scriptText: script });
@@ -83,6 +88,7 @@ export default function ProjectDetailScreen({
     } finally {
       setBusy(false);
       setProgress('');
+      await stopBackgroundExecution();
     }
   };
 
@@ -93,6 +99,7 @@ export default function ProjectDetailScreen({
     setBusy(true);
     setError('');
     setProgress('Starting...');
+    await startBackgroundExecution('Vemorise', 'Generating voiceover...');
     try {
       const audioPath = await generateVoiceover(
         project.id,
@@ -109,6 +116,7 @@ export default function ProjectDetailScreen({
     } finally {
       setBusy(false);
       setProgress('');
+      await stopBackgroundExecution();
     }
   };
 
@@ -119,6 +127,7 @@ export default function ProjectDetailScreen({
     setBusy(true);
     setError('');
     setProgress('Starting...');
+    await startBackgroundExecution('Vemorise', 'Generating keyframes...');
     try {
       const keyframePaths = await generateKeyframes(
         project.id,
@@ -135,6 +144,7 @@ export default function ProjectDetailScreen({
     } finally {
       setBusy(false);
       setProgress('');
+      await stopBackgroundExecution();
     }
   };
 
@@ -145,6 +155,7 @@ export default function ProjectDetailScreen({
     setBusy(true);
     setError('');
     setProgress('Merging keyframes + audio + captions into video...');
+    await startBackgroundExecution('Vemorise', 'Generating video...');
     try {
       const videoPath = await composeVideo(
         project.id,
@@ -162,6 +173,7 @@ export default function ProjectDetailScreen({
     } finally {
       setBusy(false);
       setProgress('');
+      await stopBackgroundExecution();
     }
   };
 
